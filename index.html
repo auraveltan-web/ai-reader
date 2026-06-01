@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>AI Clean Audiobook Reader</title>
+
+<style>
+body {
+font-family: Arial;
+background: #0f0f0f;
+color: white;
+padding: 20px;
+}
+
+.container {
+max-width: 800px;
+margin: auto;
+}
+
+button {
+padding: 10px;
+margin: 5px;
+cursor: pointer;
+}
+
+.page {
+background: #1c1c1c;
+padding: 20px;
+margin-top: 20px;
+border-radius: 10px;
+white-space: pre-wrap;
+}
+
+.word {
+cursor: pointer;
+color: #4fc3f7;
+}
+
+.toggle {
+margin: 10px 0;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>AI Clean Audiobook Reader</h2>
+
+<input type="file" id="fileInput">
+
+<br><br>
+
+<button onclick="startReading()">Start Audiobook</button>
+<button onclick="stopReading()">Stop</button>
+
+<div class="toggle">
+<label><input type="checkbox" id="removeHeaders" checked> Remove Headers</label>
+<label><input type="checkbox" id="removeBullets" checked> Remove Bullets</label>
+<label><input type="checkbox" id="removeNumbers" checked> Remove Numbers</label>
+</div>
+
+<div id="output"></div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.10.377/pdf.min.js"></script>
+
+<script>
+
+let pages = [];
+let currentPage = 0;
+let speaking = false;
+
+// CLEAN TEXT ENGINE
+function cleanText(text) {
+if (document.getElementById("removeHeaders").checked) {
+text = text.replace(/Page\s\d+/gi, "");
+}
+if (document.getElementById("removeBullets").checked) {
+text = text.replace(/•/g, "");
+}
+if (document.getElementById("removeNumbers").checked) {
+text = text.replace(/\b\d+\.\d+\b/g, "");
+}
+return text;
+}
+
+// PDF LOADER
+document.getElementById("fileInput").addEventListener("change", function(e) {
+let file = e.target.files[0];
+let reader = new FileReader();
+
+reader.onload = function() {
+let typedarray = new Uint8Array(this.result);
+
+pdfjsLib.getDocument(typedarray).promise.then(function(pdf) {
+
+pages = [];
+
+for (let i = 1; i <= pdf.numPages; i++) {
+pdf.getPage(i).then(function(page) {
+page.getTextContent().then(function(textContent) {
+
+let text = textContent.items.map(item => item.str).join(" ");
+text = cleanText(text);
+
+pages.push(text);
+
+document.getElementById("output").innerHTML =
+"<p>Loaded pages: " + pages.length + "</p>";
+
+});
+});
+}
+
+});
+};
+
+reader.readAsArrayBuffer(file);
+});
+
+// TEXT TO SPEECH
+function speak(text, lang="en-US", callback=null) {
+let utter = new SpeechSynthesisUtterance(text);
+utter.lang = lang;
+
+utter.onend = function() {
+if (callback) callback();
+};
+
+speechSynthesis.speak(utter);
+}
+
+// MAIN LOOP
+function startReading() {
+if (pages.length === 0) return;
+
+currentPage = 0;
+speaking = true;
+readPage();
+}
+
+function readPage() {
+if (!speaking || currentPage >= pages.length) return;
+
+let pageText = pages[currentPage];
+
+// English
+speak(pageText, "en-US", function() {
+
+// Romanian translation (basic demo)
+let translated = "[ROM] " + pageText;
+
+speak(translated, "ro-RO", function() {
+currentPage++;
+readPage();
+});
+
+});
+
+document.getElementById("output").innerHTML =
+"<div class='page'>" + pageText + "</div>";
+}
+
+function stopReading() {
+speaking = false;
+speechSynthesis.cancel();
+}
+
+// CLICK WORD TRANSLATE (simple demo)
+document.addEventListener("click", function(e) {
+if (e.target.classList.contains("word")) {
+alert("Translate: " + e.target.innerText);
+}
+});
+
+</script>
+
+</body>
+</html>
